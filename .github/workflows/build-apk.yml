@@ -24,20 +24,26 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Sediakan folder web dan pasang Capacitor
+      - name: Imbas jenis audio dalam kod anda
+        run: |
+          echo "=== JENIS AUDIO YANG DIJUMPAI DALAM KOD ==="
+          grep -rnE "speechSynthesis|AudioContext|webkitAudioContext|<audio|new Audio|\.mp3|\.wav|\.ogg" index.html audio-unlock.js || echo "Tiada panggilan audio standard dijumpai dalam index.html/audio-unlock.js"
+          echo "=== SENARAI SEMUA FAIL REPO ==="
+          ls -la
+
+      - name: Sediakan folder web, pasang Capacitor & Plugin TTS
         run: |
           mkdir -p www
-          # Salin SEMUA fail & folder (kecuali .git, .github, dan www sendiri)
           find . -maxdepth 1 ! -name '.' ! -name '.git' ! -name '.github' ! -name 'www' -exec cp -r {} www/ \;
           npm init -y
-          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor-community/text-to-speech
           npx cap init "Sains 2" "com.sains2.app" --web-dir=www
           npx cap add android
 
-      - name: Benarkan Autoplay Audio pada Android WebView
+      - name: Aktifkan Audio & Media Penuh pada Android WebView
         run: |
           MAIN_ACTIVITY=$(find android/app/src/main/java -name "MainActivity.java")
-          sed -i 's/super.onCreate(savedInstanceState);/super.onCreate(savedInstanceState);\n        this.bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);/' "$MAIN_ACTIVITY"
+          sed -i 's/super.onCreate(savedInstanceState);/super.onCreate(savedInstanceState);\n        this.bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);\n        this.bridge.getWebView().getSettings().setJavaScriptEnabled(true);\n        this.bridge.getWebView().getSettings().setDomStorageEnabled(true);/' "$MAIN_ACTIVITY"
           npx cap sync android
 
       - name: Jana Debug APK
