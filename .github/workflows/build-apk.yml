@@ -3,8 +3,6 @@ name: Build Android APK
 on:
   push:
     branches: [ "main", "master" ]
-  pull_request:
-    branches: [ "main", "master" ]
   workflow_dispatch:
 
 jobs:
@@ -16,20 +14,22 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: gradle
+          # Baris 'cache: gradle' dibuang supaya tidak ralat jika Gradle di sub-folder
 
-      - name: Beri kebenaran pelaksanaan pada gradlew
-        run: chmod +x gradlew
-
-      - name: Jana Debug APK
-        run: ./gradlew assembleDebug
+      - name: Beri kebenaran & Jana Debug APK
+        # Tukar 'nama-subfolder' jika projek Android anda di dalam folder tertentu. 
+        # Jika di folder utama, padam baris 'working-directory' ini.
+        working-directory: ./nama-subfolder 
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
 
       - name: Muat naik APK sebagai Artifact
         uses: actions/upload-artifact@v4
         with:
           name: app-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: "**/build/outputs/apk/debug/*.apk"
