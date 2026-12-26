@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build Web App to Android APK
 
 on:
   push:
@@ -13,28 +13,34 @@ jobs:
       - name: Checkout kod sumber
         uses: actions/checkout@v4
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
       - name: Setup JDK 17
         uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Cari projek Android dan jana APK
+      - name: Sediakan folder web dan pasang Capacitor
         run: |
-          GRADLEW_PATH=$(find . -name "gradlew" -print -quit)
-          if [ -z "$GRADLEW_PATH" ]; then
-            echo "RALAT: Fail gradlew tidak dijumpai. Senarai fail dalam repo anda:"
-            ls -la
-            exit 1
-          fi
-          PROJECT_DIR=$(dirname "$GRADLEW_PATH")
-          echo "Projek dijumpai di: $PROJECT_DIR"
-          cd "$PROJECT_DIR"
+          mkdir -p www
+          cp index.html audio-unlock.js www/
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "Sains 2" "com.sains2.app" --web-dir=www
+          npx cap add android
+
+      - name: Jana Debug APK
+        working-directory: ./android
+        run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
       - name: Muat naik APK sebagai Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug-apk
-          path: "**/build/outputs/apk/debug/*.apk"
+          name: sains2-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
