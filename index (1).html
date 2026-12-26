@@ -426,5 +426,20 @@ function unlockAudio() {
 document.addEventListener('touchstart', unlockAudio);
 document.addEventListener('click', unlockAudio);
 </script>
-</body>
+  // Buka kunci sistem audio Android sebaik sahaja pengguna sentuh skrin
+  function unlockAudio() {
+    const sounds = document.querySelectorAll('audio, video');
+    sounds.forEach(sound => {
+      sound.play().then(() => {
+        sound.pause();
+        sound.currentTime = 0;
+      }).catch(() => {});
+    });
+    document.removeEventListener('touchstart', unlockAudio);
+    document.removeEventListener('click', unlockAudio);
+  }
+
+  document.addEventListener('touchstart', unlockAudio);
+  document.addEventListener('click', unlockAudio);
+</script></body>
 </html>
