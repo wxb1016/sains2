@@ -27,11 +27,18 @@ jobs:
       - name: Sediakan folder web dan pasang Capacitor
         run: |
           mkdir -p www
-          cp index.html audio-unlock.js www/
+          # Salin SEMUA fail & folder (kecuali .git, .github, dan www sendiri)
+          find . -maxdepth 1 ! -name '.' ! -name '.git' ! -name '.github' ! -name 'www' -exec cp -r {} www/ \;
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "Sains 2" "com.sains2.app" --web-dir=www
           npx cap add android
+
+      - name: Benarkan Autoplay Audio pada Android WebView
+        run: |
+          MAIN_ACTIVITY=$(find android/app/src/main/java -name "MainActivity.java")
+          sed -i 's/super.onCreate(savedInstanceState);/super.onCreate(savedInstanceState);\n        this.bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);/' "$MAIN_ACTIVITY"
+          npx cap sync android
 
       - name: Jana Debug APK
         working-directory: ./android
