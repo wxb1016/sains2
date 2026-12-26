@@ -24,26 +24,107 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Imbas jenis audio dalam kod anda
-        run: |
-          echo "=== JENIS AUDIO YANG DIJUMPAI DALAM KOD ==="
-          grep -rnE "speechSynthesis|AudioContext|webkitAudioContext|<audio|new Audio|\.mp3|\.wav|\.ogg" index.html audio-unlock.js || echo "Tiada panggilan audio standard dijumpai dalam index.html/audio-unlock.js"
-          echo "=== SENARAI SEMUA FAIL REPO ==="
-          ls -la
-
       - name: Sediakan folder web, pasang Capacitor & Plugin TTS
         run: |
           mkdir -p www
           find . -maxdepth 1 ! -name '.' ! -name '.git' ! -name '.github' ! -name 'www' -exec cp -r {} www/ \;
           npm init -y
           npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor-community/text-to-speech
-          npx cap init "Sains 2" "com.sains2.app" --web-dir=www
+          npx cap init "Sains3D" "com.sains3d.app" --web-dir=www
           npx cap add android
 
-      - name: Aktifkan Audio & Media Penuh pada Android WebView
+      - name: Aktifkan Audio & Suara Natif Android pada index.html
         run: |
           MAIN_ACTIVITY=$(find android/app/src/main/java -name "MainActivity.java")
-          sed -i 's/super.onCreate(savedInstanceState);/super.onCreate(savedInstanceState);\n        this.bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);\n        this.bridge.getWebView().getSettings().setJavaScriptEnabled(true);\n        this.bridge.getWebView().getSettings().setDomStorageEnabled(true);/' "$MAIN_ACTIVITY"
+          sed -i 's/super.onCreate(savedInstanceState);/super.onCreate(savedInstanceState);\n        this.bridge.getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);/' "$MAIN_ACTIVITY"
+
+          cat << 'EOF' > tts-bridge.js
+          <script>
+          (function() {
+            function initAndroidTTS() {
+              if (!window.Capacitor || !window.Capacitor.Plugins || !window.Capacitor.Plugins.TextToSpeech) return false;
+              const NativeTTS = window.Capacitor.Plugins.TextToSpeech;
+              let queue = [];
+              let isSpeaking = false;
+
+              function processQueue() {
+                if (isSpeaking || queue.length === 0) return;
+                isSpeaking = true;
+                const u = queue.shift();
+                NativeTTS.speak({
+                  text: String(u.text || ''),
+                  lang: u.lang || 'ms-MY',
+                  rate: u.rate || 1.0,
+                  pitch: u.pitch || 1.0,
+                  volume: u.volume || 1.0
+                }).then(() => {
+                  isSpeaking = false;
+                  if (typeof u.onend === 'function') u.onend();
+                  processQueue();
+                }).catch((err) => {
+                  isSpeaking = false;
+                  if (typeof u.onerror === 'function') u.onerror(err);
+                  processQueue();
+                });
+              }
+
+              const mockSpeechSynthesis = {
+                speak: function(utterance) {
+                  if (!utterance || !utterance.text) return;
+                  queue.push(utterance);
+                  processQueue();
+                },
+                cancel: function() {
+                  queue = [];
+                  isSpeaking = false;
+                  NativeTTS.stop().catch(() => {});
+                },
+                pause: function() {},
+                resume: function() {},
+                getVoices: function() {
+                  return [
+                    { name: 'Bahasa Melayu', lang: 'ms-MY', default: true },
+                    { name: 'English US', lang: 'en-US', default: false }
+                  ];
+                },
+                speaking: false,
+                pending: false,
+                paused: false
+              };
+
+              try {
+                Object.defineProperty(window, 'speechSynthesis', { value: mockSpeechSynthesis, writable: true, configurable: true });
+              } catch (e) {
+                window.speechSynthesis = mockSpeechSynthesis;
+              }
+
+              window.SpeechSynthesisUtterance = function(text) {
+                this.text = text || '';
+                this.lang = 'ms-MY';
+                this.rate = 1.0;
+                this.pitch = 1.0;
+                this.volume = 1.0;
+                this.onend = null;
+                this.onerror = null;
+              };
+            }
+
+            if (!initAndroidTTS()) {
+              document.addEventListener('deviceready', initAndroidTTS);
+              setTimeout(initAndroidTTS, 500);
+            }
+          })();
+          </script>
+          EOF
+
+          # Masukkan skrip penyambung TTS terus selepas <head> dalam www/index.html
+          node -e '
+            const fs = require("fs");
+            let html = fs.readFileSync("www/index.html", "utf8");
+            const bridge = fs.readFileSync("tts-bridge.js", "utf8");
+            html = html.replace("<head>", "<head>\n" + bridge);
+            fs.writeFileSync("www/index.html", html);
+          '
           npx cap sync android
 
       - name: Jana Debug APK
@@ -55,5 +136,5 @@ jobs:
       - name: Muat naik APK sebagai Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: sains2-debug-apk
+          name: sains3d-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
