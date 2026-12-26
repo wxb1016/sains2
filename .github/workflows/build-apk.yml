@@ -18,13 +18,18 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-          # Baris 'cache: gradle' dibuang supaya tidak ralat jika Gradle di sub-folder
 
-      - name: Beri kebenaran & Jana Debug APK
-        # Tukar 'nama-subfolder' jika projek Android anda di dalam folder tertentu. 
-        # Jika di folder utama, padam baris 'working-directory' ini.
-        working-directory: ./nama-subfolder 
+      - name: Cari projek Android dan jana APK
         run: |
+          GRADLEW_PATH=$(find . -name "gradlew" -print -quit)
+          if [ -z "$GRADLEW_PATH" ]; then
+            echo "RALAT: Fail gradlew tidak dijumpai. Senarai fail dalam repo anda:"
+            ls -la
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$GRADLEW_PATH")
+          echo "Projek dijumpai di: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
           chmod +x gradlew
           ./gradlew assembleDebug
 
